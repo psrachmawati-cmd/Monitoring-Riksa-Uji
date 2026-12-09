@@ -28,6 +28,10 @@ export class ApiClientError extends Error {
   }
 }
 
+function sleep(ms: number): Promise<void> {
+  return new Promise((resolve) => setTimeout(resolve, ms));
+}
+
 export async function apiRequest<T>(
   path: string,
   options: RequestInit = {}
@@ -40,21 +44,62 @@ export async function apiRequest<T>(
     headers.set('Authorization', `Bearer ${inMemoryToken}`);
   }
 
-  let response: Response;
-  try {
-    response = await fetch(path, {
-      ...options,
-      headers,
-    });
-  } catch {
+  const maxAttempts = 3;
+  let response: Response | null = null;
+  let rawText = '';
+
+  for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      response = await fetch(path, {
+        ...options,
+        headers,
+      });
+    } catch {
+      if (attempt < maxAttempts) {
+        await sleep(500 * attempt);
+        continue;
+      }
+      throw new ApiClientError(0, 'NETWORK_ERROR', 'Gagal terhubung ke server. Periksa koneksi jaringan Anda.');
+    }
+
+    rawText = await response.text();
+    const isTransientStatus = response.status === 502 || response.status === 503 || response.status === 504;
+    const looksHtml = rawText.trimStart().startsWith('<');
+    if (attempt < maxAttempts && (isTransientStatus || (looksHtml && response.status >= 500))) {
+      await sleep(600 * attempt);
+      continue;
+    }
+    break;
+  }
+
+  if (!response) {
     throw new ApiClientError(0, 'NETWORK_ERROR', 'Gagal terhubung ke server. Periksa koneksi jaringan Anda.');
   }
 
   let payload: ApiEnvelope<T> | null = null;
   try {
-    payload = (await response.json()) as ApiEnvelope<T>;
+    payload = rawText ? (JSON.parse(rawText) as ApiEnvelope<T>) : null;
   } catch {
-    throw new ApiClientError(response.status, 'PARSE_ERROR', 'Respons server tidak dapat dibaca.');
+    const trimmed = rawText.trimStart();
+    if (response.status === 502 || response.status === 503 || response.status === 504) {
+      throw new ApiClientError(
+        response.status,
+        'SERVER_STARTING',
+        `Server sedang memulai ulang atau sibuk (HTTP ${response.status}). Silakan coba lagi beberapa detik lagi.`
+      );
+    }
+    if (trimmed.startsWith('<')) {
+      throw new ApiClientError(
+        response.status,
+        'HTML_RESPONSE',
+        `Server mengembalikan halaman HTML alih-alih data API (HTTP ${response.status}). Muat ulang halaman atau pastikan server backend aktif.`
+      );
+    }
+    throw new ApiClientError(
+      response.status,
+      'PARSE_ERROR',
+      `Respons server tidak dapat dibaca (HTTP ${response.status}).`
+    );
   }
 
   if (!response.ok) {
@@ -67,6 +112,14 @@ export async function apiRequest<T>(
       firstErr?.code || 'HTTP_ERROR',
       firstErr?.message || `Permintaan gagal dengan kode ${response.status}`,
       firstErr?.details || []
+    );
+  }
+
+  if (!payload) {
+    throw new ApiClientError(
+      response.status,
+      'EMPTY_RESPONSE',
+      `Respons server kosong (HTTP ${response.status}).`
     );
   }
 

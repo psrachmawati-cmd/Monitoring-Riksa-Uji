@@ -1,10 +1,10 @@
 import 'dotenv/config';
-import express, { NextFunction, Request, Response } from 'express';
+import express, { type NextFunction, type Request, type Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { createServer as createViteServer } from 'vite';
-import { db, hashPassword } from './server/db';
+import { db, hashPassword } from './server/db.ts';
 import {
   approveScheduleBaseline,
   assertYearMutable,
@@ -63,27 +63,27 @@ import {
   upsertBrevetCompetency,
   validateScheduleInput,
   verifyToken,
-} from './server/services';
+} from './server/services.ts';
 import {
-  ChecklistStatus,
-  DisnakerAttendance,
-  DocumentCategory,
-  FindingSeverity,
-  FindingStatus,
-  FormDefinition,
-  LinearStage,
-  MilestoneRecord,
-  MilestoneType,
-  PhotoCategory,
-  PipelineStage,
+  type ChecklistStatus,
+  type DisnakerAttendance,
+  type DocumentCategory,
+  type FindingSeverity,
+  type FindingStatus,
+  type FormDefinition,
+  type LinearStage,
+  type MilestoneRecord,
+  type MilestoneType,
+  type PhotoCategory,
+  type PipelineStage,
   REASON_CODES,
-  ReportJobRecord,
-  Role,
+  type ReportJobRecord,
+  type Role,
   STAGE_METADATA,
-  TaskPriority,
-  TaskStatus,
-  User,
-} from './shared/types';
+  type TaskPriority,
+  type TaskStatus,
+  type User,
+} from './shared/types.ts';
 
 declare global {
   namespace Express {
@@ -2126,6 +2126,15 @@ app.get('/api/audit-logs', requireAuth, (req, res, next) => {
   }
 });
 
+// Catch unmatched /api/* endpoints as JSON so SPA fallback never serves HTML for API requests
+app.all('/api/*', (req, res) => {
+  res.status(404).json({
+    data: null,
+    meta: { generatedAt: new Date().toISOString() },
+    errors: [{ code: 'API_NOT_FOUND', message: `Endpoint ${req.method} ${req.path} tidak ditemukan.` }],
+  });
+});
+
 // Unified Error Handler
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof DomainError) {
@@ -2133,6 +2142,13 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
       data: null,
       meta: { generatedAt: new Date().toISOString() },
       errors: [{ code: err.code, message: err.message, details: err.details || [] }],
+    });
+  }
+  if (err && typeof err === 'object' && 'type' in err && (err as { type?: string }).type === 'entity.parse.failed') {
+    return res.status(400).json({
+      data: null,
+      meta: { generatedAt: new Date().toISOString() },
+      errors: [{ code: 'INVALID_JSON_BODY', message: 'Format payload JSON tidak valid.' }],
     });
   }
   console.error('Unhandled API Error:', err);
@@ -2144,7 +2160,7 @@ app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
 });
 
 async function startServer() {
-  const PORT = 3000;
+  const PORT = Number(process.env.PORT) || 3000;
   if (process.env.NODE_ENV !== 'production') {
     const vite = await createViteServer({
       server: { middlewareMode: true },

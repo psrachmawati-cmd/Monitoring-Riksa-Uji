@@ -1,4 +1,4 @@
-import { PipelineStage } from '../shared/types';
+import type { PipelineStage } from '../shared/types.ts';
 
 export interface SeedEquipmentSpec {
   code: string;
