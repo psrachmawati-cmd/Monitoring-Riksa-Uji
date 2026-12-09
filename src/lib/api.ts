@@ -53,6 +53,7 @@ export async function apiRequest<T>(
       response = await fetch(path, {
         ...options,
         headers,
+        credentials: 'same-origin',
       });
     } catch {
       if (attempt < maxAttempts) {
@@ -92,7 +93,7 @@ export async function apiRequest<T>(
       throw new ApiClientError(
         response.status,
         'HTML_RESPONSE',
-        `Server mengembalikan halaman HTML alih-alih data API (HTTP ${response.status}). Muat ulang halaman atau pastikan server backend aktif.`
+        `Server mengembalikan halaman HTML bukan data API (HTTP ${response.status}). Pastikan server Node backend berjalan (npm run start) atau muat ulang halaman.`
       );
     }
     throw new ApiClientError(
