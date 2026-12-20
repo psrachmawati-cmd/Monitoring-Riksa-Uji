@@ -18,7 +18,6 @@ import { CycleDetailPage } from './pages/CycleDetailPage';
 import { SchedulingPage } from './pages/SchedulingPage';
 import { DocumentManagementPage } from './pages/DocumentManagementPage';
 import { DiagnosticDashboardPage } from './pages/DiagnosticDashboardPage';
-import { GoogleSheetsDatabasePage } from './pages/GoogleSheetsDatabasePage';
 import { BrevetReminderPage } from './pages/BrevetReminderPage';
 import {
   EquipmentPage,
@@ -41,7 +40,6 @@ const ROUTE_TITLES: Record<string, string> = {
   '/documents': 'Document Management & Inbox',
   '/diagnostics': 'Diagnostic & Bottleneck',
   '/tasks': 'My Tasks & QR',
-  '/google-sheets': 'Database (Google)',
   '/brevet-reminders': 'Reminder Masa Berlaku Brevet',
   '/equipment': 'Equipment & Multi-Year Cycle',
   '/findings': 'Findings Tracker',
@@ -63,7 +61,6 @@ function getBreadcrumb(pathname: string): string {
 function canViewRoute(role: Role, pathname: string): boolean {
   if (pathname === '/scheduling' && role === 'KLIEN') return false;
   if (pathname === '/tasks' && role === 'KLIEN') return false;
-  if (pathname === '/google-sheets' && role === 'KLIEN') return false;
   if (pathname === '/brevet-reminders' && role === 'KLIEN') return false;
   if (pathname === '/findings' && role === 'KLIEN') return false;
   if (
@@ -198,8 +195,6 @@ function AppRouter() {
     );
   } else if (normalizedPath === '/tasks') {
     pageContent = <TasksPage onNavigate={navigate} />;
-  } else if (normalizedPath === '/google-sheets') {
-    pageContent = <GoogleSheetsDatabasePage filters={filters} />;
   } else if (normalizedPath === '/brevet-reminders') {
     pageContent = <BrevetReminderPage filters={filters} onNavigate={navigate} />;
   } else if (normalizedPath === '/equipment') {

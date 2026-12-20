@@ -39,10 +39,7 @@ import {
   getCloseYearChecklist,
   getContractYearConfig,
   getCycleCompleteness,
-  getSheetsExportPayload,
-  importSheetsPayload,
   ingestDocument,
-  linkGoogleDriveDocument,
   mapInboxDocument,
   openNextContractYearWizard,
   previewEquipmentImport,
@@ -1268,89 +1265,6 @@ app.post('/api/cycles/:id/documents', requireAuth, (req, res, next) => {
       cycleId: req.params.id,
     });
     sendEnvelope(res, resIngest.document);
-  } catch (err) {
-    next(err);
-  }
-});
-
-app.post('/api/cycles/:id/documents/link-drive', requireAuth, (req, res, next) => {
-  try {
-    const body = (req.body || {}) as {
-      category?: DocumentCategory;
-      photoCategory?: PhotoCategory;
-      title?: string;
-      driveUrl?: string;
-      driveFileId?: string;
-      fileName?: string;
-      notes?: string;
-      documentId?: string;
-    };
-    const result = linkGoogleDriveDocument(req.authUser!, {
-      cycleId: req.params.id,
-      documentId: body.documentId,
-      category: (body.category || 'LAP-DRAFT') as DocumentCategory,
-      photoCategory: body.photoCategory,
-      title: strVal(body.title),
-      driveUrl: strVal(body.driveUrl),
-      driveFileId: strVal(body.driveFileId),
-      fileName: strVal(body.fileName),
-      notes: strVal(body.notes),
-    });
-    sendEnvelope(res, result);
-  } catch (err) {
-    next(err);
-  }
-});
-
-app.post('/api/documents/link-drive', requireAuth, (req, res, next) => {
-  try {
-    const body = (req.body || {}) as {
-      cycleId?: string | null;
-      category?: DocumentCategory;
-      photoCategory?: PhotoCategory;
-      title?: string;
-      driveUrl?: string;
-      driveFileId?: string;
-      fileName?: string;
-      notes?: string;
-      documentId?: string;
-      year?: number;
-    };
-    const result = linkGoogleDriveDocument(req.authUser!, {
-      cycleId: body.cycleId || null,
-      documentId: body.documentId,
-      category: (body.category || 'LAP-DRAFT') as DocumentCategory,
-      photoCategory: body.photoCategory,
-      title: strVal(body.title),
-      driveUrl: strVal(body.driveUrl),
-      driveFileId: strVal(body.driveFileId),
-      fileName: strVal(body.fileName),
-      notes: strVal(body.notes),
-      year: body.year ? Number(body.year) : 2026,
-    });
-    sendEnvelope(res, result);
-  } catch (err) {
-    next(err);
-  }
-});
-
-app.get('/api/sheets-db/export-payload', requireAuth, (req, res, next) => {
-  try {
-    const year = req.query.year ? Number(req.query.year) : undefined;
-    sendEnvelope(res, getSheetsExportPayload(year));
-  } catch (err) {
-    next(err);
-  }
-});
-
-app.post('/api/sheets-db/import-payload', requireAuth, (req, res, next) => {
-  try {
-    const body = (req.body || {}) as { tabs?: Record<string, string[][]>; year?: number };
-    if (!body.tabs || typeof body.tabs !== 'object') {
-      throw new DomainError(400, 'INVALID_SHEETS_PAYLOAD', 'Data tab Google Sheets tidak valid.');
-    }
-    const result = importSheetsPayload(req.authUser!, body.tabs, body.year ? Number(body.year) : 2026);
-    sendEnvelope(res, result);
   } catch (err) {
     next(err);
   }

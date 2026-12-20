@@ -6,7 +6,6 @@ import {
   FileText,
   Activity,
   CheckSquare,
-  Database,
   FileSpreadsheet,
   Users,
   History,
@@ -72,13 +71,6 @@ const NAV_ITEMS: NavItem[] = [
     label: 'My Tasks',
     icon: CheckSquare,
     group: 'Workspace',
-    allowedRoles: ['ADMIN', 'PM', 'KOORDINATOR', 'INSPEKTOR', 'QAQC', 'DOC_CONTROLLER'],
-  },
-  {
-    path: '/google-sheets',
-    label: 'Database (Google)',
-    icon: Database,
-    group: 'Data',
     allowedRoles: ['ADMIN', 'PM', 'KOORDINATOR', 'INSPEKTOR', 'QAQC', 'DOC_CONTROLLER'],
   },
   {

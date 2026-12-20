@@ -6,15 +6,12 @@ import {
   CheckCircle2,
   CheckSquare,
   Download,
-  ExternalLink,
   FileText,
   Flag,
   History,
   Info,
-  Link2,
   MessageSquare,
   ShieldAlert,
-  Upload,
   XCircle,
 } from 'lucide-react';
 import {
@@ -23,7 +20,6 @@ import {
   DeliverableItemRecord,
   DiagnosticAlertRecord,
   DiscussionComment,
-  DocumentCategory,
   DocumentRecord,
   DOCUMENT_CATEGORY_LABELS,
   Equipment,
@@ -46,10 +42,7 @@ import { apiRequest, ApiClientError } from '../lib/api';
 import { formatPercent, formatWibDate, formatWibDateTime, formatWibTimeRange, getMilestoneLabel } from '../lib/format';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
-import { getGoogleAccessToken, googleSignIn } from '../lib/googleWorkspaceAuth';
-import { uploadFileToGoogleDrive } from '../lib/googleSheetsClient';
 import { AgingStatusBadge, DocStatusBadge, StageStatusBadge, StatusBadge } from '../components/ui/StatusBadge';
-import { Modal } from '../components/ui/Overlay';
 import { ErrorState, SkeletonTable } from '../components/ui/States';
 
 interface CycleCompleteness {
@@ -130,10 +123,6 @@ export function CycleDetailPage({
   const [transMsExpiry, setTransMsExpiry] = useState('');
 
   const [commentText, setCommentText] = useState('');
-  const [driveCat, setDriveCat] = useState<DocumentCategory>('LAP-DRAFT');
-  const [driveTitle, setDriveTitle] = useState('');
-  const [driveUrlInput, setDriveUrlInput] = useState('');
-  const [pendingDriveFile, setPendingDriveFile] = useState<File | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const loadDetail = useCallback(async () => {
@@ -259,77 +248,6 @@ export function CycleDetailPage({
       await loadDetail();
     } catch (err) {
       pushToast({ type: 'error', title: 'Gagal memperbarui item', message: err instanceof Error ? err.message : '' });
-    }
-  };
-
-  const handleLinkDriveUrl = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!driveUrlInput.trim()) return;
-    setSubmitting(true);
-    try {
-      await apiRequest(`/api/cycles/${cycleId}/documents/link-drive`, {
-        method: 'POST',
-        body: JSON.stringify({
-          category: driveCat,
-          title: driveTitle.trim() || `${driveCat} ${data?.cycle.equipmentCode}`,
-          driveUrl: driveUrlInput.trim(),
-        }),
-      });
-      pushToast({ type: 'success', title: 'Link Google Drive berhasil ditautkan' });
-      setDriveTitle('');
-      setDriveUrlInput('');
-      await loadDetail();
-    } catch (err) {
-      pushToast({
-        type: 'error',
-        title: 'Gagal menautkan link Google Drive',
-        message: err instanceof Error ? err.message : '',
-      });
-    } finally {
-      setSubmitting(false);
-    }
-  };
-
-  const handleConfirmUploadToDrive = async () => {
-    if (!pendingDriveFile) return;
-    const file = pendingDriveFile;
-    setPendingDriveFile(null);
-    setSubmitting(true);
-    try {
-      let token = getGoogleAccessToken();
-      if (!token) {
-        const signInRes = await googleSignIn();
-        token = signInRes?.accessToken || null;
-      }
-      if (!token) {
-        throw new Error('Silakan masuk dengan akun Google terlebih dahulu.');
-      }
-      const uploaded = await uploadFileToGoogleDrive(token, file);
-      await apiRequest(`/api/cycles/${cycleId}/documents/link-drive`, {
-        method: 'POST',
-        body: JSON.stringify({
-          category: driveCat,
-          title: driveTitle.trim() || uploaded.name,
-          fileName: uploaded.name,
-          driveUrl: uploaded.webViewLink,
-          driveFileId: uploaded.id,
-        }),
-      });
-      pushToast({
-        type: 'success',
-        title: 'File diunggah ke Google Drive & ditautkan',
-        message: uploaded.name,
-      });
-      setDriveTitle('');
-      await loadDetail();
-    } catch (err) {
-      pushToast({
-        type: 'error',
-        title: 'Gagal unggah ke Google Drive',
-        message: err instanceof Error ? err.message : '',
-      });
-    } finally {
-      setSubmitting(false);
     }
   };
 
@@ -687,75 +605,8 @@ export function CycleDetailPage({
             </div>
           </div>
 
-          {!isClient && (
-            <div className="p-4 rounded-xl border border-slate-200 bg-slate-50 space-y-3">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="font-semibold text-slate-900 flex items-center gap-1.5">
-                  <Link2 className="w-4 h-4 text-[#176B87]" />
-                  <span>Tautkan Lampiran (Link Google Drive)</span>
-                </p>
-                <label className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 cursor-pointer font-medium text-slate-700">
-                  <Upload className="w-3.5 h-3.5 text-[#176B87]" />
-                  <span>Upload File ke Google Drive</span>
-                  <input
-                    type="file"
-                    className="hidden"
-                    onChange={(e) => {
-                      const f = e.target.files?.[0];
-                      if (f) setPendingDriveFile(f);
-                      e.target.value = '';
-                    }}
-                  />
-                </label>
-              </div>
-              <form onSubmit={handleLinkDriveUrl} className="grid grid-cols-1 md:grid-cols-12 gap-2.5">
-                <div className="md:col-span-3">
-                  <select
-                    value={driveCat}
-                    onChange={(e) => setDriveCat(e.target.value as DocumentCategory)}
-                    className="w-full h-9 px-2.5 rounded-lg border border-slate-300 bg-white"
-                  >
-                    {(Object.keys(DOCUMENT_CATEGORY_LABELS) as DocumentCategory[]).map((cat) => (
-                      <option key={cat} value={cat}>
-                        {cat}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div className="md:col-span-3">
-                  <input
-                    type="text"
-                    value={driveTitle}
-                    onChange={(e) => setDriveTitle(e.target.value)}
-                    placeholder="Judul lampiran (opsional)"
-                    className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white"
-                  />
-                </div>
-                <div className="md:col-span-4">
-                  <input
-                    type="url"
-                    required
-                    value={driveUrlInput}
-                    onChange={(e) => setDriveUrlInput(e.target.value)}
-                    placeholder="https://drive.google.com/file/d/..."
-                    className="w-full h-9 px-3 rounded-lg border border-slate-300 bg-white font-mono"
-                  />
-                </div>
-                <div className="md:col-span-2">
-                  <button
-                    type="submit"
-                    disabled={submitting || !driveUrlInput.trim()}
-                    className="w-full h-9 rounded-lg bg-[#123B63] hover:bg-[#0F3152] disabled:opacity-50 text-white font-medium"
-                  >
-                    Simpan Link
-                  </button>
-                </div>
-              </form>
-            </div>
-          )}
-
           {data.documents.length === 0 ? (
-            <p className="text-slate-500">Belum ada dokumen atau link Google Drive tersedia untuk cycle ini.</p>
+            <p className="text-slate-500">Belum ada dokumen tersedia untuk cycle ini.</p>
           ) : (
             <div className="space-y-2.5">
               {data.documents.map((doc) => (
@@ -766,67 +617,22 @@ export function CycleDetailPage({
                       {DOCUMENT_CATEGORY_LABELS[doc.category]} · v{doc.currentVersion} · Pengunggah: {doc.uploadedByName}
                       {doc.reportNumber ? ` · No: ${doc.reportNumber}` : ''}
                     </p>
-                    {doc.driveUrl && (
-                      <p className="text-[11px] font-mono text-[#176B87] truncate max-w-xl mt-0.5">{doc.driveUrl}</p>
-                    )}
                   </div>
                   <div className="flex items-center gap-2 shrink-0">
                     <DocStatusBadge status={doc.status} />
-                    {doc.driveUrl ? (
-                      <a
-                        href={doc.driveUrl}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-[#176B87] text-[#176B87] bg-white hover:bg-[#176B87]/5 font-medium"
-                      >
-                        <ExternalLink className="w-3 h-3" />
-                        <span>Buka Google Drive</span>
-                      </a>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={() => handleDownload(doc.id)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50"
-                      >
-                        <Download className="w-3 h-3" />
-                        <span>Unduh</span>
-                      </button>
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => handleDownload(doc.id)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded border border-slate-300 bg-white hover:bg-slate-50"
+                    >
+                      <Download className="w-3 h-3" />
+                      <span>Unduh</span>
+                    </button>
                   </div>
                 </div>
               ))}
             </div>
           )}
-
-          <Modal
-            open={Boolean(pendingDriveFile)}
-            onClose={() => setPendingDriveFile(null)}
-            title="Konfirmasi Upload ke Google Drive"
-            subtitle="Berkas akan diunggah ke akun Google Drive Anda dan tautannya disimpan ke unit ini."
-          >
-            <div className="space-y-4 text-xs text-slate-700">
-              <p>
-                Apakah Anda yakin ingin mengunggah berkas <strong>{pendingDriveFile?.name}</strong> ke Google Drive
-                Anda dan menautkannya pada unit <strong>{cycle.equipmentCode}</strong> ({driveCat})?
-              </p>
-              <div className="flex justify-end gap-2">
-                <button
-                  type="button"
-                  onClick={() => setPendingDriveFile(null)}
-                  className="px-3.5 py-2 rounded-lg border border-slate-300 bg-white hover:bg-slate-50 font-medium"
-                >
-                  Batal
-                </button>
-                <button
-                  type="button"
-                  onClick={handleConfirmUploadToDrive}
-                  className="px-4 py-2 rounded-lg bg-[#123B63] hover:bg-[#0F3152] text-white font-medium"
-                >
-                  Ya, Unggah ke Google Drive
-                </button>
-              </div>
-            </div>
-          </Modal>
         </div>
       )}
 

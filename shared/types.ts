@@ -622,8 +622,6 @@ export interface DocumentVersionRecord {
   uploadedAt: string;
   status: DocumentStatus;
   revisionNote?: string;
-  driveUrl?: string;
-  driveFileId?: string;
   isCurrent: boolean;
 }
 
@@ -666,8 +664,6 @@ export interface DocumentRecord {
   finalizedAt?: string | null;
   finalHash?: string | null;
   cycleHandedOver: boolean;
-  driveUrl?: string;
-  driveFileId?: string;
   candidateSuggestions?: Array<{
     cycleId: string;
     equipmentCode: string;
@@ -676,34 +672,6 @@ export interface DocumentRecord {
   }>;
   versions: DocumentVersionRecord[];
   reviews: DocumentReviewRecord[];
-}
-
-export interface SheetsDbTabPayload {
-  title: string;
-  rows: Array<Array<string | number>>;
-}
-
-export interface SheetsExportPayload {
-  year?: number;
-  generatedAt: string;
-  tabs: SheetsDbTabPayload[];
-  counts: {
-    equipmentCycles: number;
-    schedules: number;
-    milestones: number;
-    documents: number;
-    findings: number;
-  };
-}
-
-export interface SheetsImportResult {
-  updatedCycles: number;
-  createdCycles: number;
-  updatedDocuments: number;
-  createdDriveLinks: number;
-  createdMilestones: number;
-  createdFindings: number;
-  importedAt: string;
 }
 
 export interface BulkIngestResultItem {
