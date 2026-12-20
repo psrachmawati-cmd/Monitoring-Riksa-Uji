@@ -82,6 +82,8 @@ export async function apiRequest<T>(
     payload = rawText ? (JSON.parse(rawText) as ApiEnvelope<T>) : null;
   } catch {
     const trimmed = rawText.trimStart();
+    const contentType = response.headers.get('content-type') || 'unknown';
+    const preview = trimmed.replace(/\s+/g, ' ').slice(0, 80);
     if (response.status === 502 || response.status === 503 || response.status === 504) {
       throw new ApiClientError(
         response.status,
@@ -89,17 +91,24 @@ export async function apiRequest<T>(
         `Server sedang memulai ulang atau sibuk (HTTP ${response.status}). Silakan coba lagi beberapa detik lagi.`
       );
     }
+    if (response.status === 404 || response.status === 405) {
+      throw new ApiClientError(
+        response.status,
+        'BACKEND_NOT_RUNNING',
+        `Endpoint ${path} tidak tersedia (HTTP ${response.status}, ${contentType}). Aplikasi ini memerlukan server Node.js backend (npm run build && npm start), bukan hosting statis saja.`
+      );
+    }
     if (trimmed.startsWith('<')) {
       throw new ApiClientError(
         response.status,
         'HTML_RESPONSE',
-        `Server mengembalikan halaman HTML bukan data API (HTTP ${response.status}). Pastikan server Node backend berjalan (npm run start) atau muat ulang halaman.`
+        `Server mengembalikan halaman HTML bukan JSON pada ${path} (HTTP ${response.status}). Pastikan server Node.js backend berjalan (npm run build && npm start).`
       );
     }
     throw new ApiClientError(
       response.status,
       'PARSE_ERROR',
-      `Respons server tidak dapat dibaca (HTTP ${response.status}).`
+      `Respons API bukan JSON pada ${path} (HTTP ${response.status}, ${contentType}${preview ? `: ${preview}` : ''}).`
     );
   }
 
