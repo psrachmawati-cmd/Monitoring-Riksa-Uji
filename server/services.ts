@@ -57,7 +57,17 @@ function defaultInspectorNameForBidang(bidang: string): string {
 }
 
 export const REFERENCE_NOW = new Date('2026-12-07T09:00:00+07:00');
-const SESSION_SECRET = process.env.SESSION_SECRET || crypto.randomBytes(32).toString('hex');
+const vercelSessionSeed =
+  process.env.VERCEL_PROJECT_ID ||
+  process.env.VERCEL_GIT_COMMIT_SHA ||
+  process.env.VERCEL_DEPLOYMENT_ID ||
+  process.env.VERCEL_URL ||
+  '';
+const SESSION_SECRET =
+  process.env.SESSION_SECRET ||
+  (vercelSessionSeed
+    ? crypto.createHash('sha256').update(`riksa-uji-session:${vercelSessionSeed}`).digest('hex')
+    : crypto.randomBytes(32).toString('hex'));
 const VALID_REASON_CODES = new Set<string>(REASON_CODES.map((r) => r.code));
 
 export class DomainError extends Error {
